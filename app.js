@@ -2,6 +2,7 @@
 // detector. Everything runs on the device: speech recognition (Whisper) on the GPU via WebGPU, translation in a worker.
 import { pipeline, read_audio } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
 import { DICT, lookup, phrase } from './school-dict.js';
+import { LANGS, NLLB, RTL } from './langs.js';
 
 const $ = (s) => document.querySelector(s);
 const SR = 16000, FRAME = 1600; // 100 ms frames at 16 kHz
@@ -19,12 +20,16 @@ const T = {
     export: 'Download recap (.txt)', privacy: 'Everything runs on this device. No audio or text is sent anywhere.', translating: 'translating…',
     micErr: 'No microphone access.', gpuNo: 'No WebGPU: slower mode.', flip: 'Tap to flip' },
 };
-let lang = ['uk', 'en'].includes(new URLSearchParams(location.search).get('to')) ? new URLSearchParams(location.search).get('to') : 'uk';
-const t = (k) => T[lang][k];
+// lang = caption target language (28 supported); the UI itself is Ukrainian for 'uk', English otherwise.
+let lang = NLLB[new URLSearchParams(location.search).get('to')] ? new URLSearchParams(location.search).get('to') : 'uk';
+const ui = () => (lang === 'uk' ? 'uk' : 'en');
+const t = (k) => T[ui()][k];
+const dictTr = (d) => (lang === 'uk' ? d.uk : d.en); // hand-checked meanings exist in UK and EN
 function applyLang() {
-  document.documentElement.lang = lang;
+  document.documentElement.lang = ui();
   document.querySelectorAll('[data-t]').forEach((el) => (el.textContent = t(el.dataset.t)));
-  document.querySelectorAll('.langbtn').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
+  const sel = $('#langsel'); if (sel) sel.value = lang;
+  document.body.classList.toggle('rtl', RTL.has(lang));
   render();
 }
 
@@ -49,7 +54,7 @@ async function loadModels() {
   const id = gpu ? 'onnx-community/whisper-small' : 'onnx-community/whisper-base';
   worker = new Worker('mt-worker.js', { type: 'module' });
   worker.onmessage = onWorker;
-  worker.postMessage({ type: 'load', model: mtModel });
+  const QP = new URLSearchParams(location.search); worker.postMessage({ type: 'load', model: mtModel, device: QP.get('mtdev') || 'wasm', dtype: QP.get('mtdtype') || 'q8' });
   asr = await pipeline('automatic-speech-recognition', id, {
     device: gpu ? 'webgpu' : 'wasm', dtype: gpu ? { encoder_model: 'fp16', decoder_model_merged: 'q4' } : 'q8',
     progress_callback: (p) => { if (p.status === 'progress') { progress.set('asr:' + p.file, p); showProgress(); } },
@@ -130,7 +135,7 @@ let nextId = 1;
 function addSentence(pl) {
   const dict = lookup(pl), fixed = phrase(pl);
   const s = { id: nextId++, pl, tr: fixed ? { uk: fixed[0], en: fixed[1] } : {}, dict, imp: IMP.test(pl) || dict.some((d) => d.kind === 'imp' && !/^(poniedział|wtorek|środa|czwartek|piątek)/.test(d.base)), t: new Date() };
-  sentences.push(s); addTerms(s); if (!fixed) translate(s.id, pl, lang);
+  sentences.push(s); addTerms(s); if (!fixed || !s.tr[lang]) translate(s.id, pl, lang);
   for (const [w] of topTerms()) translateTerm(w, lang);
   render();
 }
@@ -139,7 +144,7 @@ const topTerms = () => [...terms.entries()].sort((a, b) => b[1].count - a[1].cou
 // ---------- rendering ----------
 function render() {
   const live = $('#live'); if (!live) return;
-  const chips = (s) => s.dict.length ? `<div class="chips">${s.dict.map((d) => `<span class="chip ${d.kind}"><b>${esc(d.base)}</b> = ${esc(lang === 'uk' ? d.uk : d.en)}</span>`).join('')}</div>` : '';
+  const chips = (s) => s.dict.length ? `<div class="chips">${s.dict.map((d) => `<span class="chip ${d.kind}"><b>${esc(d.base)}</b> = ${esc(dictTr(d))}</span>`).join('')}</div>` : '';
   const card = (s) => `<div class="cap${s.imp ? ' imp' : ''}"><div class="pl">${esc(s.pl)}</div><div class="tr">${s.tr[lang] ? esc(s.tr[lang]) : `<span class="wait">${t('translating')}</span>`}</div>${chips(s)}</div>`;
   live.innerHTML = sentences.length ? sentences.slice(-30).map(card).join('') : `<p class="empty">${t('empty')}</p>`;
   live.scrollTop = live.scrollHeight;
@@ -148,7 +153,7 @@ function render() {
   $('#impcount').textContent = imp.length ? imp.length : '';
   const tt = topTerms(), dt = [...dictTerms.values()].sort((a, b) => (a.kind === b.kind ? b.count - a.count : a.kind === 'term' ? -1 : 1));
   const flash = (front, back, first, tag) => `<button class="flash" onclick="this.classList.toggle('flip')" title="${t('flip')}"><span class="tag ${tag}">${tag === 'ok' ? '✓' : 'AI'}</span><span class="front">${esc(front)}</span><span class="back">${back ? esc(back) : '…'}<small>${esc(first)}</small></span></button>`;
-  const cards = [...dt.map((d) => flash(d.base, lang === 'uk' ? d.uk : d.en, d.first, 'ok')), ...tt.map(([w, x]) => flash(w, x.tr[lang], x.first, 'ai'))];
+  const cards = [...dt.map((d) => flash(d.base, dictTr(d), d.first, 'ok')), ...tt.map(([w, x]) => flash(w, x.tr[lang], x.first, 'ai'))];
   $('#glossl').innerHTML = cards.length ? cards.join('') : `<p class="empty">${t('glossEmpty')}</p>`;
   $('#recapl').innerHTML = sentences.map((s) => `<p><b>${esc(s.pl)}</b><br>${s.tr[lang] ? esc(s.tr[lang]) : '…'}</p>`).join('') || `<p class="empty">${t('empty')}</p>`;
   const rtf = stats.audioMs ? (stats.asrMs / stats.audioMs).toFixed(2) : '-';
@@ -196,7 +201,8 @@ function exportTxt() {
 $('#start').onclick = () => (running ? stop() : startMic());
 $('#sample').onclick = () => startSample();
 $('#export').onclick = exportTxt;
-document.querySelectorAll('.langbtn').forEach((b) => (b.onclick = () => { lang = b.dataset.lang; for (const s of sentences) translate(s.id, s.pl, lang); for (const [w] of topTerms()) translateTerm(w, lang); applyLang(); }));
+const langsel = $('#langsel'); langsel.innerHTML = LANGS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
+langsel.onchange = () => { lang = langsel.value; for (const s of sentences) if (!s.tr[lang]) translate(s.id, s.pl, lang); for (const [w] of topTerms()) translateTerm(w, lang); applyLang(); };
 document.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b)); document.querySelectorAll('.pane').forEach((p) => (p.hidden = p.id !== b.dataset.pane)); }));
 window.__most = { sentences, terms, stats, startSample };
 applyLang(); loadModels();
