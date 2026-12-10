@@ -47,3 +47,6 @@ footer a { color: var(--blue); }
 @media (prefers-color-scheme: dark) { .chip { background: #1f3566; color: #d6e3ff; } .chip.imp { background: #4a3d0d; color: #ffe79a; } }
 .flash .tag { position: absolute; top: 6px; right: 8px; font-size: .7rem; font-weight: 800; color: var(--mut); }
 .flash .tag.ok { color: #1b9a52; }
+.langs select { font: 800 .95rem Manrope, sans-serif; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); max-width: 44vw; }
+.sr { position: absolute; left: -9999px; }
+body.rtl .cap .tr { direction: rtl; text-align: right; }
