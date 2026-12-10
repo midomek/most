@@ -9,12 +9,12 @@ const SR = 16000, FRAME = 1600; // 100 ms frames at 16 kHz
 
 // ---------- UI language ----------
 const T = {
-  uk: { start: 'Почати урок', stop: 'Зупинити', sample: 'Демо: урок біології', loading: 'Завантаження моделей…', ready: 'Готово. Натисніть «Почати урок».',
+  uk: { start: 'Почати урок', stop: 'Зупинити', sample: 'Демо: біологія', sample2: 'Демо: математика', loading: 'Завантаження моделей…', ready: 'Готово. Натисніть «Почати урок».',
     listening: 'Слухаю…', paused: 'Пауза', live: 'Наживо', gloss: 'Словник', imp: 'Важливо', recap: 'Підсумок', empty: 'Тут з’являться субтитри уроку.',
     impEmpty: 'Тут з’являться речення про контрольні, домашні завдання та терміни.', glossEmpty: 'Тут з’являться нові предметні слова.',
     export: 'Завантажити підсумок (.txt)', privacy: 'Усе працює на цьому пристрої. Звук і текст нікуди не надсилаються.', translating: 'перекладаю…',
     micErr: 'Немає доступу до мікрофона.', gpuNo: 'Без WebGPU: повільніший режим.', flip: 'Натисніть, щоб перевернути' },
-  en: { start: 'Start lesson', stop: 'Stop', sample: 'Demo: biology lesson', loading: 'Loading models…', ready: 'Ready. Press “Start lesson”.',
+  en: { start: 'Start lesson', stop: 'Stop', sample: 'Demo: biology', sample2: 'Demo: maths', loading: 'Loading models…', ready: 'Ready. Press “Start lesson”.',
     listening: 'Listening…', paused: 'Paused', live: 'Live', gloss: 'Glossary', imp: 'Important', recap: 'Recap', empty: 'Lesson captions will appear here.',
     impEmpty: 'Sentences about tests, homework and deadlines will appear here.', glossEmpty: 'New subject words will appear here.',
     export: 'Download recap (.txt)', privacy: 'Everything runs on this device. No audio or text is sent anywhere.', translating: 'translating…',
@@ -48,7 +48,7 @@ function showProgress() {
   $('#bar').style.width = pct + '%'; $('#status').textContent = `${t('loading')} ${pct}% (${(tot / 1e6).toFixed(0)} MB)`;
 }
 async function loadModels() {
-  $('#status').textContent = t('loading'); $('#start').disabled = true; $('#sample').disabled = true;
+  $('#status').textContent = t('loading'); $('#start').disabled = true; $('#sample').disabled = true; $('#sample2').disabled = true;
   const gpu = !!navigator.gpu && !!(await navigator.gpu.requestAdapter().catch(() => null));
   if (!gpu) $('#note').textContent = t('gpuNo');
   const id = gpu ? 'onnx-community/whisper-small' : 'onnx-community/whisper-base';
@@ -61,7 +61,7 @@ async function loadModels() {
   });
   await asr(new Float32Array(SR), { language: 'polish', task: 'transcribe' }); // warm-up: the first WebGPU run once returned garbage (eval 10.12)
   $('#bar').style.width = '100%'; $('#status').textContent = t('ready');
-  $('#start').disabled = false; $('#sample').disabled = false;
+  $('#start').disabled = false; $('#sample').disabled = false; $('#sample2').disabled = false;
   window.__ready = true;
 }
 function onWorker(e) {
@@ -128,7 +128,10 @@ const STOP = new Set(('dzisiaj dzisiejszej jutrzejszy przyszłym następnej nast
   'powiedzieć zobaczmy pamiętajcie słuchajcie proszę dziękuję pytanie pytania odpowiedź odpowiedzi przykład przykładu przykładzie lekcji lekcja ' +
   'lekcję zadanie zadania sprawdzianie sprawdzian kartkówka kartkówkę piątek piątku poniedziałek czwartek środę wtorek strona stronie zeszycie ' +
   'którzy które który która których którym zawierają zachodzi pobierają wytwarzają znajduje znajdują oznacza nazywamy nazywa możemy jesteście ' +
-  'wszyscy kolejny kolejne ostatni ostatnie powietrza').split(' '));
+  'wszyscy kolejny kolejne ostatni ostatnie powietrza zaczynamy kończymy najpierw obliczamy obliczania obliczenia obliczyć pierwszego drugiego trzeciego czwartego piątego szóstego ' +
+  'zróbcie napiszcie przeczytajcie otwórzcie zamknijcie pamiętajcie popatrzcie spójrzcie zapiszcie zrobimy napiszemy przeczytamy policzymy ' +
+  'jeżeli ponieważ dlatego którego której których wszystkich większa mniejsza większy mniejszy następnie następny poprzedni wcześniej później ' +
+  'dokładnie przykładowo oczywiście naprawdę rozumiecie wiecie słyszycie widzicie mówiliśmy omawialiśmy powiedziałem powiedziałam').split(' '));
 const dictTerms = new Map(); // base -> {uk, en, kind, count, first}: hand-checked school dictionary hits
 const coveredByDict = (w) => DICT.some(([re]) => re.test(w));
 function addTerms(sent) {
@@ -196,7 +199,7 @@ function stop() {
 }
 function setRunning() {
   $('#start').textContent = running ? t('stop') : t('start'); $('#start').classList.toggle('rec', running);
-  $('#status').textContent = running ? t('listening') : t('paused'); $('#sample').disabled = running;
+  $('#status').textContent = running ? t('listening') : t('paused'); $('#sample').disabled = running; $('#sample2').disabled = running;
 }
 function exportTxt() {
   const lines = ['Most - lesson recap ' + new Date().toLocaleString(), '', '== Important ==', ...sentences.filter((s) => s.imp).map((s) => `* ${s.pl}\n  ${s.tr[lang] || ''}`), '',
@@ -206,7 +209,8 @@ function exportTxt() {
 
 // ---------- wiring ----------
 $('#start').onclick = () => (running ? stop() : startMic());
-$('#sample').onclick = () => startSample();
+$('#sample').onclick = () => startSample('samples/biologia.wav');
+$('#sample2').onclick = () => startSample('samples/matematyka.wav');
 $('#export').onclick = exportTxt;
 const langsel = $('#langsel'); langsel.innerHTML = LANGS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
 langsel.onchange = () => { lang = langsel.value; for (const s of sentences) if (!s.tr[lang]) translate(s.id, s.pl, lang); for (const [w] of topTerms()) translateTerm(w, lang); applyLang(); };

@@ -9,7 +9,7 @@ h1 { margin: 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; }
 .langs button { border: 1px solid var(--line); background: transparent; color: var(--ink); padding: 6px 10px; border-radius: 8px; font-weight: 800; cursor: pointer; }
 .langs button.on { background: var(--blue); color: #fff; border-color: var(--blue); }
 main { max-width: 860px; margin: 0 auto; padding: 16px; }
-.controls { display: grid; grid-template-columns: auto auto 1fr; gap: 10px; align-items: center; }
+.controls { display: grid; grid-template-columns: auto auto auto 1fr; gap: 10px; align-items: center; }
 button.big { font: 800 1.1rem Manrope, sans-serif; padding: 14px 22px; border-radius: 14px; border: 0; background: var(--blue); color: #fff; cursor: pointer; }
 button.big.rec { background: #d63b3b; }
 button.big:disabled, button.ghost:disabled { opacity: .5; cursor: wait; }
