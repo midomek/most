@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Most: live lesson captions in Ukrainian and English</title>
+<meta name="description" content="Live Polish lesson captions with Ukrainian or English translation, a subject glossary and test/homework alerts. Runs fully on your device.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 64 40" width="44" height="28"><path d="M4 34 Q32 -6 60 34" fill="none" stroke="#2f6fde" stroke-width="5" stroke-linecap="round"/><path d="M4 34 H60" stroke="#f5c400" stroke-width="5" stroke-linecap="round"/><path d="M18 34 V22 M32 34 V14 M46 34 V22" stroke="#2f6fde" stroke-width="3"/></svg></span>
+    <div><h1>Most</h1><p class="sub">Polish lesson → <b>українською</b> / in <b>English</b></p></div></div>
+  <div class="langs"><button class="langbtn" data-lang="uk">UA</button><button class="langbtn" data-lang="en">EN</button></div>
+</header>
+<main>
+  <section class="controls">
+    <button id="start" class="big" data-t="start">Почати урок</button>
+    <button id="sample" class="ghost" data-t="sample">Демо</button>
+    <div class="meter"><div id="vu"></div></div>
+    <div class="load"><div id="bar"></div></div>
+    <p id="status" class="status"></p><p id="note" class="note"></p>
+    <audio id="player" hidden></audio>
+  </section>
+  <nav class="tabs">
+    <button class="tab on" data-pane="live" data-t="live">Наживо</button>
+    <button class="tab" data-pane="imp"><span data-t="imp">Важливо</span> <span id="impcount" class="badge"></span></button>
+    <button class="tab" data-pane="gloss" data-t="gloss">Словник</button>
+    <button class="tab" data-pane="recap" data-t="recap">Підсумок</button>
+  </nav>
+  <section id="live" class="pane"></section>
+  <section id="imp" class="pane" hidden><div id="impl"></div></section>
+  <section id="gloss" class="pane" hidden><div id="glossl" class="cards"></div></section>
+  <section id="recap" class="pane" hidden><button id="export" class="ghost" data-t="export">Export</button><div id="recapl"></div></section>
+  <p class="privacy">🔒 <span data-t="privacy"></span></p>
+  <p id="stats" class="stats"></p>
+</main>
+<footer>Whisper (speech) + NLLB-200 (translation) running in your browser with Transformers.js · <a href="https://github.com/midomek/most">code</a></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
