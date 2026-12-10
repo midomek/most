@@ -5,12 +5,12 @@
 export const DICT = [
   // ---- school logistics ----
   [/kartków/, 'kartkówka', 'коротка контрольна (самостійна, 10–15 хв)', 'short quiz (10–15 min)', 'imp'],
-  [/sprawdzian/, 'sprawdzian', 'контрольна робота', 'test', 'imp'],
+  [/s?prawdzian/, 'sprawdzian', 'контрольна робота', 'test', 'imp'],
   [/klasówk/, 'klasówka', 'контрольна робота', 'class test', 'imp'],
   [/egzamin/, 'egzamin', 'іспит', 'exam', 'imp'],
   [/\btest(y|u|em|ów)?\b/, 'test', 'тест', 'test', 'imp'],
   [/(prac\w* domow|zadani\w* domow)/, 'praca domowa', 'домашнє завдання', 'homework', 'imp'],
-  [/na jutro/, 'na jutro', 'на завтра', 'for tomorrow', 'imp'],
+  [/jutr/, 'jutro', 'завтра', 'tomorrow', 'imp'],
   [/zeszyt\w* ćwiczeń/, 'zeszyt ćwiczeń', 'робочий зошит', 'workbook', 'imp'],
   [/zeszyt/, 'zeszyt', 'зошит', 'notebook', 'imp'],
   [/podręcznik/, 'podręcznik', 'підручник', 'textbook', 'imp'],
