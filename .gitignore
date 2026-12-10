@@ -1,0 +1,4 @@
+SUBMISSION*.txt
+node_modules/
+*.log
+PLAN.md
