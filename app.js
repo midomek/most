@@ -59,6 +59,7 @@ async function loadModels() {
     device: gpu ? 'webgpu' : 'wasm', dtype: gpu ? { encoder_model: 'fp16', decoder_model_merged: 'q4' } : 'q8',
     progress_callback: (p) => { if (p.status === 'progress') { progress.set('asr:' + p.file, p); showProgress(); } },
   });
+  await asr(new Float32Array(SR), { language: 'polish', task: 'transcribe' }); // warm-up: the first WebGPU run once returned garbage (eval 10.12)
   $('#bar').style.width = '100%'; $('#status').textContent = t('ready');
   $('#start').disabled = false; $('#sample').disabled = false;
   window.__ready = true;
@@ -77,19 +78,25 @@ function translate(id, text, to) { const k = id + ':' + to; if (asked.has(k)) re
 function translateTerm(w, to) { const k = 'term:' + w + ':' + to; if (asked.has(k)) return; asked.add(k); worker.postMessage({ type: 'translate', id: 'term:' + to + ':' + w, text: w, to, model: mtModel }); }
 
 // ---------- segmentation (energy VAD) ----------
-let seg = [], speechFrames = 0, silence = 0, floor = 0.005;
-const preroll = [];
+// 10.12 fix: the noise floor is the 15th percentile of the last 5 s of frame energy (the old slow-average floor never
+// adapted to constant classroom noise, so a noisy lesson became one endless segment and Whisper looped).
+let seg = [], speechFrames = 0, silence = 0;
+const preroll = [], recent = [];
+function noiseFloor() { const s = [...recent].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length * 0.15)] : 0.004; }
 function pushFrame(f) {
   let e = 0; for (let i = 0; i < f.length; i++) e += f[i] * f[i]; const rms = Math.sqrt(e / f.length);
-  floor = Math.min(0.05, floor * 0.995 + (rms < floor * 2 ? rms * 0.005 : floor * 0.005));
-  const speech = rms > Math.max(0.008, floor * 3);
+  recent.push(rms); if (recent.length > 50) recent.shift();
+  const speech = rms > Math.max(0.006, noiseFloor() * 1.8);
   $('#vu').style.width = Math.min(100, rms * 800) + '%';
   if (speech) { if (!seg.length) seg.push(...preroll); seg.push(f); speechFrames++; silence = 0; }
   else if (seg.length) { seg.push(f); silence++; }
   else { preroll.push(f); if (preroll.length > 3) preroll.shift(); }
-  if (seg.length && ((silence >= 7 && speechFrames >= 5) || seg.length >= 150)) flush();
-  else if (seg.length && silence >= 7) { seg = []; speechFrames = 0; silence = 0; }
+  if (seg.length && ((silence >= 6 && speechFrames >= 5) || seg.length >= 100)) flush(); // max 10 s per segment
+  else if (seg.length && silence >= 6) { seg = []; speechFrames = 0; silence = 0; }
 }
+// Whisper sometimes loops on noisy audio ("że jest w tym, że jest w tym, ..."): collapse any phrase of 1-7 words
+// repeated 3+ times in a row to one copy.
+const collapseRepeats = (text) => text.replace(/((?:[^\s,.]+[\s,]+){0,6}?[^\s,.]+)(?:[\s,]+\1){2,}/giu, '$1');
 function flush() {
   if (!seg.length) return; const n = seg.reduce((a, f) => a + f.length, 0), audio = new Float32Array(n);
   let o = 0; for (const f of seg) { audio.set(f, o); o += f.length; }
@@ -106,7 +113,7 @@ async function pumpAsr() {
     const audio = asrQueue.shift(), t0 = performance.now();
     const r = await asr(audio, { language: 'polish', task: 'transcribe', chunk_length_s: 30 });
     stats.segments++; stats.asrMs += performance.now() - t0; stats.audioMs += (audio.length / SR) * 1000;
-    const text = (r.text || '').trim();
+    const text = collapseRepeats((r.text || '').replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()); // drop [MUZYKA]-style tags
     if (!text || HALLU.test(text) || text.length < 3) continue;
     for (const s of splitSentences(text)) addSentence(s);
   }
@@ -115,7 +122,7 @@ async function pumpAsr() {
 function splitSentences(text) { return text.match(/[^.!?…]+[.!?…]*/g).map((s) => s.trim()).filter((s) => s.length > 1); }
 
 // ---------- understanding the lesson ----------
-const IMP = /(sprawdzian|kartkówk|klasówk|\btest|egzamin|prac[aęy] domow|zadani[aeu] domow|na jutro|na (poniedziałek|wtorek|środę|czwartek|piątek|przyszły tydzień)|do (poniedziałku|wtorku|środy|czwartku|piątku)|termin|odda(ć|cie|jcie)|przynie(ść|ście|ś)|zeszyt|stron[aęy] \d+|ćwiczeni[aeu] \d+|zadani[aeu] \d+|nauczcie się|powtórzcie|ocen[aęy])/i;
+const IMP = /(s?prawdzian|kartkówk|klasówk|\btest|egzamin|prac[aęy] domow|zadani[aeu] domow|na ?jutro|na (poniedziałek|wtorek|środę|czwartek|piątek|przyszły tydzień)|do (poniedziałku|wtorku|środy|czwartku|piątku)|termin|odda(ć|cie|jcie)|przynie(ść|ście|ś)|zeszyt|stron[aęy] \d+|ćwiczeni[aeu] \d+|zadani[aeu] \d+|nauczcie się|powtórzcie|ocen[aęy])/i;
 const STOP = new Set(('dzisiaj dzisiejszej jutrzejszy przyszłym następnej następnym pierwszy pierwsza drugiej trzeciej wszystko wszystkie wszystkich ' +
   'bardzo właśnie dlatego ponieważ również jednak zawsze często czasem bardziej najbardziej musicie możecie będziemy będziecie zrobimy omówimy ' +
   'powiedzieć zobaczmy pamiętajcie słuchajcie proszę dziękuję pytanie pytania odpowiedź odpowiedzi przykład przykładu przykładzie lekcji lekcja ' +
